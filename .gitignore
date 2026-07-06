@@ -1,0 +1,10 @@
+# Ignore the database and uploaded PDFs
+harvy.db
+uploads/
+__pycache__/
+
+# Ignore environment variables and secrets
+.env
+
+# Ignore Mac system files if applicable
+.DS_Store

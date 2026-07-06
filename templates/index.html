@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Harvy Classroom</title>
+    
+    <!-- Local Assets Served Directly via Termux -->
+    <script src="/static/marked.min.js"></script>
+    <link rel="stylesheet" href="/static/github-dark.min.css">
+    <script src="/static/highlight.min.js"></script>
+
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #141d19; color: #f4f6f5; height: 100vh; display: flex; overflow: hidden; }
+
+        /* Sidebar - Slate Charcoal Chalkboard Backing */
+        #sidebar {
+            width: 290px; background: #0b110e; border-right: 2px solid #23332a;
+            position: fixed; height: 100%; left: -290px; transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 1000;
+            display: flex; flex-direction: column;
+        }
+        #sidebar.open { left: 0; }
+
+        #main { flex: 1; display: flex; flex-direction: column; height: 100%; position: relative; width: 100%; }
+
+        /* Top Header - Classroom Green Board Layout */
+        #top-bar { padding: 15px; background: #192620; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #23332a; gap: 10px; }
+        .hamburger { cursor: pointer; font-size: 24px; color: #d97706; padding: 5px; transition: 0.2s; }
+        .hamburger:hover { color: #f59e0b; }
+        
+        #model-select {
+            background: #23332a; color: #a7f3d0; border: 1px solid #344d3f; 
+            border-radius: 6px; padding: 8px 12px; outline: none; flex: 1; max-width: 190px; cursor: pointer; font-weight: 500;
+        }
+
+        /* Message Board Wrapper */
+        #chat { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; background: #141d19; }
+        .msg { padding: 15px 18px; margin: 10px 0; border-radius: 12px; max-width: 85%; line-height: 1.6; word-wrap: break-word; font-size: 15px; }
+        
+        /* Student Bubble - Warm Slate Highlight */
+        .user { background: #233a30; align-self: flex-end; border: 1px solid #345445; color: #f4f6f5; }
+        
+        /* Tutor Bubble - Classic Chalk Board Slate Dashed Aesthetic */
+        .bot { background: #1a2621; align-self: flex-start; border: 1px dashed #425c4e; color: #e2e8f0; }
+
+        /* Embedded Markdown Overrides */
+        pre { background: #090f0c !important; padding: 14px; border-radius: 8px; overflow-x: auto; border: 1px solid #23332a; margin: 12px 0; }
+        code { color: #f59e0b; font-family: 'Courier New', Courier, monospace; font-size: 14px; font-weight: 600; }
+        h3 { color: #f59e0b; margin: 5px 0 12px 0; border-bottom: 1px dashed #344d3f; padding-bottom: 4px; font-size: 18px; }
+
+        /* Lower Input Shelf */
+        #input-area { padding: 15px; background: #0b110e; border-top: 2px solid #192620; display: flex; gap: 12px; align-items: center; }
+        input[type="text"] { flex: 1; padding: 14px; border-radius: 8px; border: 1px solid #23332a; background: #141d19; color: white; outline: none; font-size: 15px; transition: 0.2s; }
+        input[type="text"]:focus { border-color: #d97706; }
+        
+        button { padding: 14px 20px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 15px; }
+        .send-btn { background: #d97706; color: white; }
+        .send-btn:hover { background: #b45309; }
+        .paperclip-btn { background: #23332a; color: #a7f3d0; border: 1px solid #344d3f; }
+        .paperclip-btn:hover { background: #344d3f; }
+        
+        /* Secure Sidebar Interactive Layout blocks */
+        .chat-item-wrapper { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #141d19; padding: 4px 10px; }
+        .chat-item-wrapper:hover { background: #141d19; }
+        .chat-item { flex: 1; padding: 12px 6px; cursor: pointer; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; font-size: 14px; }
+        .delete-btn { background: transparent; color: #ef4444; padding: 6px 10px; font-size: 14px; border-radius: 4px; }
+        .delete-btn:hover { background: #7f1d1d; color: #fca5a5; }
+    </style>
+</head>
+<body>
+
+<div id="sidebar">
+    <div style="padding:20px; display:flex; justify-content:space-between; border-bottom:2px solid #192620; align-items: center;">
+        <b style="color: #a7f3d0;">Lesson Log</b>
+        <button onclick="toggleSidebar()" style="background:none; color:#94a3b8; border:none; font-size:20px; padding:0;">✕</button>
+    </div>
+    <button onclick="newChat()" style="margin:15px; padding:12px; background:#23332a; color:#a7f3d0; border: 1px dashed #425c4e;">+ Clear Desk (New Chat)</button>
+    <div id="chatList" style="overflow-y:auto; flex:1;"></div>
+</div>
+
+<div id="main">
+    <div id="top-bar">
+        <b style="color:#d97706; font-size: 21px; font-weight: 700; letter-spacing: 0.5px;">Harvy Desk</b>
+        
+        <select id="model-select">
+            <option value="llama-3.3-70b-versatile">Llama 3.3 (70B Engine)</option>
+            <option value="llama-3.1-8b-instant">Llama 3.1 (8B Flash)</option>
+            <option value="mixtral-8x7b-32768">Mixtral 8x7B</option>
+            <option value="gemma2-9b-it">Gemma 2 (9B Text)</option>
+        </select>
+
+        <div class="hamburger" onclick="toggleSidebar()">☰</div>
+    </div>
+
+    <div id="chat"></div>
+
+    <div id="input-area">
+        <input type="file" id="file" accept=".pdf" onchange="uploadFile(this)" style="display:none">
+        <button class="paperclip-btn" onclick="document.getElementById('file').click()">📚</button>
+        <input type="text" id="msg" placeholder="Ask your tutor something..." autocomplete="off">
+        <button class="send-btn" onclick="send()">Consult</button>
+    </div>
+</div>
+
+<script>
+    let current_id = null;
+
+    function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+
+    function render(text, role) {
+        let div = document.createElement("div");
+        div.className = "msg " + (role === "user" ? "user" : "bot");
+        
+        if (role === "bot") {
+            div.innerHTML = marked.parse(text); 
+        } else {
+            div.innerText = text;
+        }
+
+        let chat = document.getElementById("chat");
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+
+        div.querySelectorAll('pre code').forEach((el) => { hljs.highlightElement(el); });
+    }
+
+    async function send() {
+        let input = document.getElementById("msg");
+        let val = input.value.trim();
+        if (!val) return;
+
+        let selected_model = document.getElementById("model-select").value;
+
+        render(val, "user");
+        input.value = "";
+
+        let res = await fetch("/chat", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                message: val, 
+                chat_id: current_id, 
+                model: selected_model
+            })
+        });
+        let data = await res.json();
+        current_id = data.chat_id;
+        render(data.reply, "bot");
+        loadChats();
+    }
+
+    async function loadChats() {
+        let res = await fetch("/chats");
+        let chats = await res.json();
+        let list = document.getElementById("chatList");
+        list.innerHTML = "";
+        chats.forEach(c => {
+            let wrapper = document.createElement("div");
+            wrapper.className = "chat-item-wrapper";
+
+            let item = document.createElement("div");
+            item.className = "chat-item";
+            item.innerText = c.title;
+            item.onclick = () => { loadHistory(c.id); toggleSidebar(); };
+
+            let delBtn = document.createElement("button");
+            delBtn.className = "delete-btn";
+            delBtn.innerText = "🗑️";
+            delBtn.onclick = (e) => { 
+                e.stopPropagation(); // Block wrapper click action execution
+                confirmDelete(c.id); 
+            };
+
+            wrapper.appendChild(item);
+            wrapper.appendChild(delBtn);
+            list.appendChild(wrapper);
+        });
+    }
+
+    async function confirmDelete(id) {
+        if(!confirm("Are you sure you want to drop this entire lesson history from local memory?")) return;
+        let res = await fetch(`/delete/${id}`, { method: "DELETE" });
+        if(res.ok) {
+            if(current_id === id) { newChat(); }
+            loadChats();
+        }
+    }
+
+    async function loadHistory(id) {
+        current_id = id;
+        document.getElementById("chat").innerHTML = "";
+        let res = await fetch(`/messages/${id}`);
+        let msgs = await res.json();
+        msgs.forEach(m => render(m.content, m.role === "user" ? "user" : "bot"));
+    }
+
+    function newChat() { current_id = null; document.getElementById("chat").innerHTML = ""; }
+
+    async function uploadFile(input) {
+        if(!input.files[0]) return;
+        
+        let fd = new FormData();
+        fd.append("file", input.files[0]);
+        
+        // Tell the backend which specific chat desk we are currently at
+        if (current_id) {
+            fd.append("chat_id", current_id);
+        }
+
+        render("📎 Uploading document to current desk...", "user");
+        
+        let res = await fetch("/upload", {method:"POST", body:fd});
+        let data = await res.json();
+        
+        // If we uploaded on a cleared desk, the backend created a chat for us!
+        if (data.chat_id) {
+            current_id = data.chat_id;
+            loadChats(); // Refresh the sidebar so the new PDF title shows up
+        }
+        
+        render(data.reply, "bot");
+        input.value = ""; // Clear file selector safely
+    }
+
+    document.getElementById("msg").onkeypress = (e) => { if(e.key === "Enter") send(); };
+    loadChats();
+</script>
+
+</body>
+</html>
