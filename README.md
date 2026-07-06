@@ -15,8 +15,8 @@ Designed with a sleek "Chalkboard & Pencil" dark-mode UI, Harvy is fully optimiz
 
 **1. Clone the repository and navigate to the folder:**
 ```bash
-git clone [https://github.com/YOUR_USERNAME/Harvy-Project.git](https://github.com/YOUR_USERNAME/Harvy-Project.git)
-cd Harvy-Project
+git clone [https://github.com/WC-KANG/Harvy.git]
+cd Harvy
 ```
 
 **2. Set up a virtual environment:**
